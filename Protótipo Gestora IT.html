@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custos vs Previsões</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --dark-color: #2c3e50;
+            --light-color: #ecf0f1;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: var(--dark-color);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            animation: slideDown 0.8s ease;
+        }
+        
+        h1 {
+            color: var(--dark-color);
+            font-weight: 700;
+            font-size: 28px;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        select, button {
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            background-color: white;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        
+        button {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .kpi-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .kpi-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.6s ease;
+        }
+        
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.15);
+        }
+        
+        .kpi-title {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            transition: var(--transition);
+        }
+        
+        .kpi-trend {
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+            gap: 5px;
+        }
+        
+        .trend-up {
+            color: var(--secondary-color);
+        }
+        
+        .trend-down {
+            color: var(--danger-color);
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: var(--shadow);
+            animation: fadeIn 0.8s ease;
+            transition: var(--transition);
+        }
+        
+        .chart-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--dark-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 320px;
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            padding: 5px 10px;
+            background: #f8f9fa;
+            border-radius: 20px;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        .loading {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.4); }
+            70% { box-shadow: 0 0 0 12px rgba(46, 204, 113, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+        }
+        
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        
+        .icon {
+            width: 18px;
+            height: 18px;
+        }
+        
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: var(--secondary-color);
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transform: translateX(150%);
+            transition: transform 0.4s ease;
+            z-index: 1000;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <header>
+            <h1>Custos vs Previsões</h1>
+            <div class="controls">
+                <select id="month-select">
+                    <option value="0">Janeiro</option>
+                    <option value="1">Fevereiro</option>
+                    <option value="2">Março</option>
+                    <option value="3">Abril</option>
+                    <option value="4">Maio</option>
+                    <option value="5">Junho</option>
+                    <option value="6">Julho</option>
+                    <option value="7">Agosto</option>
+                    <option value="8">Setembro</option>
+                    <option value="9">Outubro</option>
+                    <option value="10">Novembro</option>
+                    <option value="11">Dezembro</option>
+                </select>
+                <select id="year-select">
+                    <option value="2023">2023</option>
+                    <option value="2024" selected>2024</option>
+                </select>
+                <button id="refresh-btn">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                    </svg>
+                    Atualizar
+                </button>
+            </div>
+        </header>
+        
+        <div class="kpi-container">
+            <div class="kpi-card pulse">
+                <div class="kpi-title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                    Custo Total
+                </div>
+                <div class="kpi-value" id="total-cost">R$ 187.420</div>
+                <div class="kpi-trend trend-up">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 15l-6-6-6 6"/>
+                    </svg>
+                    <span>+5.2% vs. mês anterior</span>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4M4 6v12c0 1.1.9-2 2 2h14v-4M18 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>
+                    </svg>
+                    Economia Realizada
+                </div>
+                <div class="kpi-value" id="savings">R$ 42.150</div>
+                <div class="kpi-trend trend-up">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 15l-6-6-6 6"/>
+                    </svg>
+                    <span>+12.7% vs. previsão</span>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                    </svg>
+                    Maior Provedor
+                </div>
+                <div class="kpi-value" id="top-provider">AWS</div>
+                <div class="kpi-trend">
+                    <span>34% do total</span>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                    </svg>
+                    Previsão vs Realizado
+                </div>
+                <div class="kpi-value" id="forecast-accuracy">94%</div>
+                <div class="kpi-trend trend-down">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M6 9l6 6 6-6"/>
+                    </svg>
+                    <span>-2.3% vs. mês anterior</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="charts-container">
+            <div class="chart-card">
+                <div class="chart-title">
+                    Custos por Provedor
+                    <button id="shuffle-providers" style="font-size: 12px; padding: 5px 10px;">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+                        </svg>
+                        Misturar
+                    </button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="providers-chart"></canvas>
+                </div>
+                <div class="legend" id="providers-legend"></div>
+            </div>
+            
+            <div class="chart-card">
+                <div class="chart-title">
+                    Previsão vs. Realizado
+                    <button id="animate-forecast" style="font-size: 12px; padding: 5px 10px;">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14.752 11.168l-3.197-2.132A1 1 0 0 0 10 9.87v4.263a1 1 0 0 0 1.555.832l3.197-2.132a1 1 0 0 0 0-1.664z"/>
+                            <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+                        </svg>
+                        Animar
+                    </button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="forecast-chart"></canvas>
+                </div>
+                <div class="legend" id="forecast-legend"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">
+        Dados atualizados com sucesso!
+    </div>
+
+    <script>
+        // Dados iniciais
+        let providersData = {
+            labels: ['AWS', 'Azure', 'Google Cloud', 'Oracle', 'Outros'],
+            datasets: [{
+                data: [35, 25, 20, 12, 8],
+                backgroundColor: [
+                    '#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6'
+                ],
+                borderWidth: 0
+            }]
+        };
+        
+        let forecastData = {
+            labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+            datasets: [
+                {
+                    label: 'Previsão',
+                    data: [120, 125, 130, 135, 140, 145, 150, 155, 160, 165, 170, 175],
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                },
+                {
+                    label: 'Realizado',
+                    data: [115, 122, 128, 132, 138, 142, 148, 152, 158, 162, 168, 172],
+                    borderColor: '#2ecc71',
+                    backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }
+            ]
+        };
+        
+        // Variáveis globais para os gráficos
+        let providersChart, forecastChart;
+        
+        // Inicializar gráficos
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            updateLegends();
+            
+            // Adicionar event listeners
+            document.getElementById('month-select').addEventListener('change', updateDashboard);
+            document.getElementById('year-select').addEventListener('change', updateDashboard);
+            document.getElementById('refresh-btn').addEventListener('click', refreshData);
+            document.getElementById('shuffle-providers').addEventListener('click', shuffleProvidersData);
+            document.getElementById('animate-forecast').addEventListener('click', animateForecastChart);
+        });
+        
+        // Inicializar gráficos
+        function initializeCharts() {
+            // Gráfico de pizza - Custos por Provedor
+            const providersCtx = document.getElementById('providers-chart').getContext('2d');
+            providersChart = new Chart(providersCtx, {
+                type: 'doughnut',
+                data: providersData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    return `${label}: ${value}%`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateScale: true,
+                        animateRotate: true,
+                        duration: 1500,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+            
+            // Gráfico de linha - Previsão vs Realizado
+            const forecastCtx = document.getElementById('forecast-chart').getContext('2d');
+            forecastChart = new Chart(forecastCtx, {
+                type: 'line',
+                data: forecastData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Custos (R$ mil)'
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+        
+        // Atualizar legendas
+        function updateLegends() {
+            updateProvidersLegend();
+            updateForecastLegend();
+        }
+        
+        // Atualizar legenda do gráfico de provedores
+        function updateProvidersLegend() {
+            const legendContainer = document.getElementById('providers-legend');
+            legendContainer.innerHTML = '';
+            
+            providersData.labels.forEach((label, index) => {
+                const legendItem = document.createElement('div');
+                legendItem.className = 'legend-item';
+                
+                const colorBox = document.createElement('div');
+                colorBox.className = 'legend-color';
+                colorBox.style.backgroundColor = providersData.datasets[0].backgroundColor[index];
+                
+                const labelText = document.createElement('span');
+                labelText.textContent = `${label}: ${providersData.datasets[0].data[index]}%`;
+                
+                legendItem.appendChild(colorBox);
+                legendItem.appendChild(labelText);
+                legendContainer.appendChild(legendItem);
+            });
+        }
+        
+        // Atualizar legenda do gráfico de previsão
+        function updateForecastLegend() {
+            const legendContainer = document.getElementById('forecast-legend');
+            legendContainer.innerHTML = '';
+            
+            forecastData.datasets.forEach(dataset => {
+                const legendItem = document.createElement('div');
+                legendItem.className = 'legend-item';
+                
+                const colorBox = document.createElement('div');
+                colorBox.className = 'legend-color';
+                colorBox.style.backgroundColor = dataset.borderColor;
+                
+                const labelText = document.createElement('span');
+                labelText.textContent = dataset.label;
+                
+                legendItem.appendChild(colorBox);
+                legendItem.appendChild(labelText);
+                legendContainer.appendChild(legendItem);
+            });
+        }
+        
+        // Atualizar o dashboard quando os filtros mudam
+        function updateDashboard() {
+            const month = document.getElementById('month-select').value;
+            const year = document.getElementById('year-select').value;
+            
+            // Simular carregamento
+            simulateLoading();
+            
+            // Atualizar dados após um pequeno delay
+            setTimeout(() => {
+                showNotification('Dados filtrados com sucesso!');
+            }, 800);
+        }
+        
+        // Atualizar dados
+        function refreshData() {
+            // Simular carregamento
+            simulateLoading();
+            
+            // Atualizar dados após um pequeno delay
+            setTimeout(() => {
+                // Gerar dados aleatórios para os provedores
+                providersData.datasets[0].data = generateRandomPercentages(5);
+                providersChart.update();
+                
+                // Gerar dados aleatórios para o gráfico de previsão
+                const baseValue = Math.floor(Math.random() * 50) + 100;
+                forecastData.datasets[0].data = generateTrendData(baseValue, 12, 5);
+                forecastData.datasets[1].data = generateTrendData(baseValue - 5, 12, 8);
+                forecastChart.update();
+                
+                // Atualizar legendas
+                updateLegends();
+                
+                showNotification('Dados atualizados com sucesso!');
+            }, 1000);
+        }
+        
+        // Misturar dados dos provedores
+        function shuffleProvidersData() {
+            // Simular carregamento
+            simulateLoading();
+            
+            // Atualizar dados após um pequeno delay
+            setTimeout(() => {
+                providersData.datasets[0].data = generateRandomPercentages(5);
+                providersChart.update();
+                updateLegends();
+                
+                showNotification('Dados dos provedores misturados!');
+            }, 800);
+        }
+        
+        // Animar gráfico de previsão
+        function animateForecastChart() {
+            // Resetar dados para criar efeito de animação
+            const originalData1 = [...forecastData.datasets[0].data];
+            const originalData2 = [...forecastData.datasets[1].data];
+            
+            forecastData.datasets[0].data = new Array(12).fill(0);
+            forecastData.datasets[1].data = new Array(12).fill(0);
+            
+            forecastChart.update();
+            
+            // Animar de volta aos dados originais
+            setTimeout(() => {
+                forecastData.datasets[0].data = originalData1;
+                forecastData.datasets[1].data = originalData2;
+                forecastChart.update();
+                
+                showNotification('Gráfico animado com sucesso!');
+            }, 500);
+        }
+        
+        // Simular estado de carregamento
+        function simulateLoading() {
+            const cards = document.querySelectorAll('.kpi-card, .chart-card');
+            cards.forEach(card => {
+                card.classList.add('loading');
+                setTimeout(() => {
+                    card.classList.remove('loading');
+                }, 1000);
+            });
+        }
+        
+        // Mostrar notificação
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // Gerar array de porcentagens aleatórias que somam 100
+        function generateRandomPercentages(count) {
+            const numbers = [];
+            let sum = 0;
+            
+            // Gerar números aleatórios
+            for (let i = 0; i < count; i++) {
+                numbers.push(Math.random());
+                sum += numbers[i];
+            }
+            
+            // Normalizar para que a soma seja 100
+            return numbers.map(num => Math.round((num / sum) * 100));
+        }
+        
+        // Gerar dados de tendência
+        function generateTrendData(base, count, variance) {
+            const data = [base];
+            
+            for (let i = 1; i < count; i++) {
+                const change = (Math.random() * variance * 2) - variance;
+                data.push(Math.max(50, Math.round(data[i-1] + change)));
+            }
+            
+            return data;
+        }
+    </script>
+</body>
+</html>
